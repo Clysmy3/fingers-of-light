@@ -39,7 +39,7 @@ python selfcheck.py
 ## 目录结构
 
 ```
-指尖之光/
+fingers-of-light/
 ├── app.py              # Flask 入口与视图组装
 ├── converter.py        # 转换核心（分词/拼音/点位/省调/简写）
 ├── braille_table.py    # 规则数据表（纯数据，与逻辑分离）

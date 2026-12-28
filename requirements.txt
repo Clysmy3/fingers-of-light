@@ -1,0 +1,3 @@
+flask>=3.0
+pypinyin>=0.51
+jieba>=0.42

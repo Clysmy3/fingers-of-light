@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>指尖之光 · 汉语盲文转换工具</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='bootstrap.min.css') }}">
+<style>
+  body{font-family:"Microsoft YaHei",sans-serif;max-width:960px;margin:24px auto;padding:0 16px;}
+  h3{margin-bottom:1rem;}
+  .cell{display:inline-grid;grid-template-columns:13px 13px;grid-template-rows:13px 13px 13px;
+        gap:2px;margin-right:6px;vertical-align:middle;}
+  .cell i{border-radius:50%;background:#d9d9d9;display:block;}
+  .cell i.on{background:#111;}
+  td .cell{display:inline-grid;}
+  td:last-child{white-space:nowrap;}
+  .braille-line{display:flex;flex-wrap:wrap;margin-bottom:10px;line-height:1;}
+  .braille-string{font-size:30px;letter-spacing:6px;line-height:1.9;word-break:break-all;}
+  .print-box{border:1px solid #ccc;padding:16px;margin-top:8px;}
+  .groups{font-size:15px;color:#333;}
+  @media print{.no-print{display:none !important;} .print-box{border:none;}}
+</style>
+</head>
+<body>
+  <h3>指尖之光 · 汉语盲文转换工具</h3>
+  <p class="text-muted small">输入一句中文，得到《国家通用盲文方案》(GF 0019-2018) 的盲文点序、逐字对照与打印排版。</p>
+
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in msgs %}<div class="alert alert-{{ cat }}">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+
+  <form method="post" class="row g-2 no-print">
+    <div class="col-md-8">
+      <textarea class="form-control" name="text" rows="3"
+        placeholder="请输入汉语文本，例如：中华人民共和国的孩子们很快乐，每年都去图书馆。">{{ text }}</textarea>
+    </div>
+    <div class="col-md-2">
+      <input class="form-control" type="number" min="1" max="40" name="per_line" value="{{ per_line }}">
+      <small class="text-muted">每行方数</small>
+    </div>
+    <div class="col-md-2"><button class="btn btn-primary w-100">转换</button></div>
+  </form>
+
+  {% if view %}
+  <h5 class="mt-4">转换结果（{{ view.cells|length }} 方）</h5>
+  <div class="braille-string">{{ view.text }}</div>
+
+  <h5 class="mt-3">分词连写</h5>
+  <div class="groups">{% for g in view.groups %}{{ g }}{% if not loop.last %} / {% endif %}{% endfor %}</div>
+
+  <h5 class="mt-3">打印排版（每行 {{ per_line }} 方，浏览器 Ctrl+P 可打印）</h5>
+  <div class="print-box">
+    {% for line in view.lines %}
+      <div class="braille-line">
+        {% for c in line %}
+          <span class="cell">{% for on in cell_grid(c) %}<i class="{{ 'on' if on }}"></i>{% endfor %}</span>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+
+  <h5 class="mt-3">拼音—盲文逐字对照</h5>
+  <table class="table table-sm table-bordered">
+    <thead><tr><th>字/符号</th><th>拼音</th><th>盲文（点序）</th><th>六点图</th></tr></thead>
+    <tbody>
+    {% for ch, py, seq, grids in view.detail %}
+      <tr>
+        <td>{{ ch }}</td>
+        <td>{{ py }}</td>
+        <td>{{ seq|join(' · ') }}</td>
+        <td>{% for g in grids %}
+              <span class="cell">{% for on in g %}<i class="{{ 'on' if on }}"></i>{% endfor %}</span>
+            {% endfor %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if view.unknown %}
+  <div class="alert alert-warning no-print">
+    无法转换：{% for i, c in view.unknown %}第 {{ i }} 个字符"{{ c }}"{% if not loop.last %}、{% endif %}{% endfor %}
+    （已跳过，其余正常转换）
+  </div>
+  {% endif %}
+  {% endif %}
+
+  {% if history %}
+  <h5 class="mt-4 no-print">历史记录</h5>
+  <form method="post" action="{{ url_for('delete_batch') }}" class="no-print">
+  <ul class="list-group mb-2">
+    {% for hid, htext, ts in history %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <span class="me-2"><input type="checkbox" name="pick" value="{{ hid }}">
+        {{ htext[:26] }}{% if htext|length > 26 %}…{% endif %}
+        <small class="text-muted ms-2">{{ ts }}</small></span>
+      <span>
+        <button class="btn btn-sm btn-outline-secondary" formaction="{{ url_for('reload_history', hid=hid) }}">载入</button>
+        <button class="btn btn-sm btn-outline-danger" formaction="{{ url_for('delete', hid=hid) }}">删除</button>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  <button class="btn btn-sm btn-outline-primary">删除选中</button>
+  <button class="btn btn-sm btn-outline-danger" formaction="{{ url_for('clear_history') }}">清空全部</button>
+  </form>
+  {% endif %}
+
+  <footer class="text-center text-muted small my-4 no-print">
+    点位依据：教育部《国家通用盲文方案》GF 0019-2018 ｜ 课程大作业作品
+  </footer>
+</body>
+</html>
